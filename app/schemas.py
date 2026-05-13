@@ -36,6 +36,28 @@ class VideoPredictionResponse(BaseModel):
     frame_skip: int
 
 
+class VideoJobCreateResponse(BaseModel):
+    job_id: str
+    status: str
+    file_name: str
+
+
+class VideoJobStatusResponse(BaseModel):
+    job_id: str
+    status: str
+    file_name: str
+    progress_percent: float
+    frames_processed: int
+    total_frames: int
+    peak_potholes: int
+    frames_with_detections: int
+    average_confidence: float
+    current_frame_path: str | None = None
+    output_video_path: str | None = None
+    error: str | None = None
+    result: dict[str, Any] | None = None
+
+
 class HealthResponse(BaseModel):
     status: str
     environment: str

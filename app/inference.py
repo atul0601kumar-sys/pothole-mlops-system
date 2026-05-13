@@ -1,6 +1,7 @@
 import logging
 import time
 from pathlib import Path
+from typing import Callable
 
 import cv2
 import numpy as np
@@ -110,6 +111,8 @@ def run_video_inference(
     db: Session,
     confidence_threshold: float,
     frame_skip: int,
+    progress_callback: Callable[[dict], None] | None = None,
+    preview_frame_path: Path | None = None,
 ) -> dict:
     settings = get_settings()
     model = model_manager.load_model()
@@ -121,6 +124,7 @@ def run_video_inference(
     fourcc = cv2.VideoWriter_fourcc(*"mp4v")
     output_path = output_dir / f"annotated_{video_path.stem}.mp4"
     writer = cv2.VideoWriter(str(output_path), fourcc, fps, (width, height))
+    total_frames = int(capture.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
 
     confidences: list[float] = []
     frames_processed = 0
@@ -150,6 +154,8 @@ def run_video_inference(
         writer.write(cv2.cvtColor(annotated, cv2.COLOR_RGB2BGR))
         frames_processed += 1
         frame_index += 1
+        if preview_frame_path is not None:
+            cv2.imwrite(str(preview_frame_path), cv2.cvtColor(annotated, cv2.COLOR_RGB2BGR))
 
         frame_detection_count = len(result.boxes)
         peak_potholes = max(peak_potholes, frame_detection_count)
@@ -158,6 +164,18 @@ def run_video_inference(
 
         for box in result.boxes:
             confidences.append(float(box.conf[0].item()))
+
+        if progress_callback is not None:
+            progress_callback(
+                {
+                    "progress_percent": round((frame_index / max(total_frames, 1)) * 100, 2),
+                    "frames_processed": frames_processed,
+                    "total_frames": total_frames,
+                    "peak_potholes": peak_potholes,
+                    "frames_with_detections": frames_with_detections,
+                    "average_confidence": round(sum(confidences) / len(confidences), 4) if confidences else 0.0,
+                }
+            )
 
     capture.release()
     writer.release()

@@ -1,5 +1,6 @@
 from io import BytesIO
 import os
+import time
 
 import pandas as pd
 import plotly.express as px
@@ -93,24 +94,50 @@ def render_video_page():
     uploaded = col1.file_uploader("Upload road video", type=["mp4", "mov", "avi"])
     confidence_threshold = col2.slider("Confidence Threshold", 0.0, 1.0, 0.25, 0.05)
     frame_skip = col2.number_input("Frame Skip", min_value=1, max_value=20, value=3)
-    if uploaded and st.button("Run Video Detection", type="primary"):
-        with st.spinner("Processing video frame by frame..."):
-            result = api_post_file(
-                "/predict/video",
+    st.caption("Upload starts pothole detection immediately. The page keeps updating with the latest annotated frame while the final video is being prepared.")
+
+    if "video_live_job" not in st.session_state:
+        st.session_state.video_live_job = None
+    if "video_live_file" not in st.session_state:
+        st.session_state.video_live_file = None
+
+    if uploaded and st.session_state.video_live_file != uploaded.name:
+        with st.spinner("Uploading video and starting live pothole detection..."):
+            job = api_post_file(
+                "/predict/video/live",
                 uploaded.getvalue(),
                 uploaded.name,
                 uploaded.type,
                 data={"confidence_threshold": confidence_threshold, "frame_skip": frame_skip},
             )
-        st.success("Video processing complete.")
-        st.video(result["output_video_path"])
+        st.session_state.video_live_job = job["job_id"]
+        st.session_state.video_live_file = uploaded.name
+        st.rerun()
+
+    job_id = st.session_state.video_live_job
+    if job_id:
+        status = api_get(f"/predict/video/live/{job_id}")
+        st.subheader("Live Processing Status")
+        st.progress(min(max(status["progress_percent"] / 100.0, 0.0), 1.0), text=f"{status['status'].title()} - {status['progress_percent']}%")
         metric_cols = st.columns(5)
-        metric_cols[0].metric("Peak Live Potholes", result["peak_potholes"])
-        metric_cols[1].metric("Avg Confidence", result["average_confidence"])
-        metric_cols[2].metric("Processing Time", f"{result['processing_time']}s")
-        metric_cols[3].metric("Frames Processed", result["frames_processed"])
-        metric_cols[4].metric("Frames With Potholes", result["frames_with_detections"])
-        st.caption("Video counting uses live-style counting: the same pothole is not added again for every frame. The main count shows the peak number visible at one time.")
+        metric_cols[0].metric("Peak Live Potholes", status["peak_potholes"])
+        metric_cols[1].metric("Avg Confidence", status["average_confidence"])
+        metric_cols[2].metric("Frames Processed", status["frames_processed"])
+        metric_cols[3].metric("Frames With Potholes", status["frames_with_detections"])
+        metric_cols[4].metric("Total Frames", status["total_frames"])
+        if status.get("current_frame_path"):
+            st.image(status["current_frame_path"], caption="Current Annotated Frame", use_container_width=True)
+
+        if status["status"] == "completed" and status.get("result"):
+            result = status["result"]
+            st.success("Video processing complete.")
+            st.video(result["output_video_path"])
+            st.caption("Playback keeps the original timing by default, so the processed video stays natural. Increase frame skip only if you want faster processing.")
+        elif status["status"] == "failed":
+            st.error(status.get("error") or "Video processing failed.")
+        else:
+            time.sleep(2)
+            st.rerun()
 
 
 def render_history_page():
@@ -161,7 +188,20 @@ def render_monitoring_page():
         )
 
     st.subheader("Low-confidence Detections")
-    st.dataframe(low_confidence, use_container_width=True)
+    if not low_confidence.empty:
+        selected_columns = [
+            "file_name",
+            "input_type",
+            "total_detections",
+            "average_confidence",
+            "inference_time",
+            "model_version",
+            "created_at",
+        ]
+        available_columns = [column for column in selected_columns if column in low_confidence.columns]
+        st.dataframe(low_confidence[available_columns], use_container_width=True)
+    else:
+        st.info("No low-confidence image or video detections found.")
 
 
 def main():

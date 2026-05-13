@@ -3,6 +3,8 @@ from sqlalchemy.orm import Session
 
 from app.database import InferenceRecord
 
+SUPPORTED_MONITORING_TYPES = ("image", "video")
+
 
 def create_inference_record(db: Session, **kwargs) -> InferenceRecord:
     record = InferenceRecord(**kwargs)
@@ -36,7 +38,12 @@ def list_history(
 
 
 def get_monitoring_summary(db: Session):
-    total_predictions = db.query(func.count(InferenceRecord.id)).scalar() or 0
+    total_predictions = (
+        db.query(func.count(InferenceRecord.id))
+        .filter(InferenceRecord.input_type.in_(SUPPORTED_MONITORING_TYPES))
+        .scalar()
+        or 0
+    )
     images_processed = (
         db.query(func.count(InferenceRecord.id))
         .filter(InferenceRecord.input_type == "image")
@@ -49,17 +56,34 @@ def get_monitoring_summary(db: Session):
         .scalar()
         or 0
     )
-    potholes_detected = db.query(func.coalesce(func.sum(InferenceRecord.total_detections), 0)).scalar() or 0
-    average_confidence = db.query(func.coalesce(func.avg(InferenceRecord.average_confidence), 0.0)).scalar() or 0.0
-    average_inference_time = db.query(func.coalesce(func.avg(InferenceRecord.inference_time), 0.0)).scalar() or 0.0
+    potholes_detected = (
+        db.query(func.coalesce(func.sum(InferenceRecord.total_detections), 0))
+        .filter(InferenceRecord.input_type.in_(SUPPORTED_MONITORING_TYPES))
+        .scalar()
+        or 0
+    )
+    average_confidence = (
+        db.query(func.coalesce(func.avg(InferenceRecord.average_confidence), 0.0))
+        .filter(InferenceRecord.input_type.in_(SUPPORTED_MONITORING_TYPES))
+        .scalar()
+        or 0.0
+    )
+    average_inference_time = (
+        db.query(func.coalesce(func.avg(InferenceRecord.inference_time), 0.0))
+        .filter(InferenceRecord.input_type.in_(SUPPORTED_MONITORING_TYPES))
+        .scalar()
+        or 0.0
+    )
     low_confidence_predictions = (
         db.query(func.count(InferenceRecord.id))
+        .filter(InferenceRecord.input_type.in_(SUPPORTED_MONITORING_TYPES))
         .filter(InferenceRecord.average_confidence < 0.45)
         .scalar()
         or 0
     )
     failed_predictions = (
         db.query(func.count(InferenceRecord.id))
+        .filter(InferenceRecord.input_type.in_(SUPPORTED_MONITORING_TYPES))
         .filter(InferenceRecord.status != "success")
         .scalar()
         or 0
@@ -84,6 +108,7 @@ def get_trends(db: Session):
             func.coalesce(func.avg(InferenceRecord.average_confidence), 0.0).label("average_confidence"),
             func.coalesce(func.avg(InferenceRecord.inference_time), 0.0).label("average_inference_time"),
         )
+        .filter(InferenceRecord.input_type.in_(SUPPORTED_MONITORING_TYPES))
         .group_by(func.date(InferenceRecord.created_at))
         .order_by(func.date(InferenceRecord.created_at))
         .all()
