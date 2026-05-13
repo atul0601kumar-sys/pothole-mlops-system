@@ -1,4 +1,5 @@
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -17,6 +18,27 @@ def setup_database():
 @pytest.fixture
 def client():
     return TestClient(app)
+
+
+@pytest.fixture
+def registered_client_user(client):
+    unique = uuid4().hex[:8]
+    payload = {
+        "username": f"client_{unique}",
+        "email": f"client_{unique}@example.com",
+        "password": "secret123",
+        "full_name": "Client User",
+        "role": "client",
+    }
+    response = client.post("/api/auth/register", json=payload)
+    assert response.status_code == 200
+    body = response.json()
+    return {
+        "username": payload["username"],
+        "password": payload["password"],
+        "token": body["access_token"],
+        "headers": {"Authorization": f"Bearer {body['access_token']}"},
+    }
 
 
 @pytest.fixture

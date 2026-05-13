@@ -31,6 +31,16 @@ class Settings(BaseSettings):
     api_rate_limit_per_minute: int = 120
     retraining_candidates_dir: str = "data/retraining_candidates"
     dashboard_api_base_url: str = "http://localhost:8000"
+    geocoding_provider: str = "osm"
+    geocoding_user_agent: str = "pothole-mlops-system/1.0"
+    geocoding_timeout_seconds: int = 10
+    google_maps_api_key: str = ""
+    gps_public_exact_enabled: bool = False
+    gps_access_token: str = ""
+    duplicate_distance_meters: float = 35.0
+    jwt_secret_key: str = "change-me-in-production"
+    jwt_algorithm: str = "HS256"
+    jwt_access_token_expire_minutes: int = 60
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", case_sensitive=False)
 

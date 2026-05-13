@@ -27,6 +27,9 @@ class VideoJobManager:
                 "average_confidence": 0.0,
                 "current_frame_path": None,
                 "output_video_path": None,
+                "location": None,
+                "location_status": "not_found",
+                "location_source": "unknown",
                 "error": None,
                 "result": None,
             }
@@ -49,10 +52,12 @@ class VideoJobManager:
         output_dir: Path,
         confidence_threshold: float,
         frame_skip: int,
+        location: dict | None = None,
+        project_id: int | None = None,
     ) -> None:
         thread = threading.Thread(
             target=self._run_job,
-            args=(job_id, video_path, output_dir, confidence_threshold, frame_skip),
+            args=(job_id, video_path, output_dir, confidence_threshold, frame_skip, location, project_id),
             daemon=True,
         )
         thread.start()
@@ -64,6 +69,8 @@ class VideoJobManager:
         output_dir: Path,
         confidence_threshold: float,
         frame_skip: int,
+        location: dict | None,
+        project_id: int | None,
     ) -> None:
         self.update_job(job_id, status="processing")
         preview_dir = output_dir / "live_previews" / job_id
@@ -84,6 +91,8 @@ class VideoJobManager:
                     db=db,
                     confidence_threshold=confidence_threshold,
                     frame_skip=frame_skip,
+                    location=location,
+                    project_id=project_id,
                     progress_callback=progress_callback,
                     preview_frame_path=current_frame_path,
                 )
@@ -93,6 +102,9 @@ class VideoJobManager:
                 progress_percent=100.0,
                 output_video_path=result["output_video_path"],
                 result=result,
+                location=result.get("location"),
+                location_status=result.get("location_status", "not_found"),
+                location_source=result.get("location_source", "unknown"),
                 peak_potholes=result["peak_potholes"],
                 frames_with_detections=result["frames_with_detections"],
                 average_confidence=result["average_confidence"],
