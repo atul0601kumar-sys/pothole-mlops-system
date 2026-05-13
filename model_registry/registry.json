@@ -1,0 +1,20 @@
+{
+  "models": [
+    {
+      "version": "v1",
+      "dataset_version": "v9",
+      "model_path": "models\\production\\best.pt",
+      "status": "production",
+      "metrics": {},
+      "registered_at": "2026-05-13T04:11:41.640192"
+    },
+    {
+      "version": "v1",
+      "dataset_version": "v9",
+      "model_path": "models\\production\\best.pt",
+      "status": "production",
+      "metrics": {},
+      "registered_at": "2026-05-13T04:16:48.515033"
+    }
+  ]
+}
